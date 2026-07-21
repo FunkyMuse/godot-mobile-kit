@@ -1,0 +1,13 @@
+* text=auto eol=lf
+
+# Keep the AssetLib/source archive to just what a consumer installs.
+/** export-ignore
+
+/addons !export-ignore
+/addons/** !export-ignore
+
+/ios !export-ignore
+/ios/** !export-ignore
+
+/android !export-ignore
+/android/** !export-ignore

@@ -1,0 +1,19 @@
+[config]
+name="GodotAppReview"
+binary="GodotAppReview.xcframework"
+
+initialization="initialize_godot_app_review_module"
+deinitialization="uninitialize_godot_app_review_module"
+
+[dependencies]
+linked=[]
+embedded=[]
+system=["Foundation.framework", "UIKit.framework", "StoreKit.framework"]
+
+capabilities=[]
+
+files=[]
+
+linker_flags=[
+    "-ObjC",
+]

@@ -1,0 +1,40 @@
+# Godot source (cloned for compilation).
+# Anchored to the repo root — an unanchored `godot/` also matches the
+# dev/funkymuse/godot/ package directory and silently drops the Kotlin sources.
+/godot/
+/godot-cpp/
+
+# Build artifacts
+build/
+
+# Apple build artifacts — shipped via the release zip, not the repo
+/ios/
+/source/ios/**/bin/
+/source/ios/**/build/
+
+# Android build artifacts — shipped via the release zip, not the repo
+/android/
+/source/android/**/build/
+/source/android/.gradle/
+/source/android/.kotlin/
+/source/android/local.properties
+
+# Godot generated files
+.godot/
+*.import
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+.claude/
+*.swp
+*.swo
+*~
+
+# Temp files
+temp/
+/*.zip

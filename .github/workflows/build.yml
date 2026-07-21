@@ -1,0 +1,74 @@
+name: Build
+
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+env:
+  PACKAGE_NAME: godot_mobile_kit
+
+jobs:
+  build:
+    name: Build Plugins
+    runs-on: macos-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "corretto"
+          java-version: "17"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: source/android
+
+      - name: Install Dependencies
+        run: brew install xcodegen scons
+
+      # Building Godot's iOS headers is by far the slowest step, and it only
+      # changes when GODOT_VERSION in the Makefile changes — so key the cache on
+      # the Makefile rather than the commit.
+      - name: Cache Godot source and headers
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: godot
+          key: godot-ios-headers-${{ runner.os }}-${{ hashFiles('Makefile') }}
+
+      - name: Setup Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: make setup-godot
+
+      - name: Build Godot headers
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: make build-godot-headers
+
+      - name: Build Android
+        run: make build-android
+
+      - name: Build iOS
+        run: make build-apple
+
+      - name: Create package
+        run: make package
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PACKAGE_NAME }}
+          path: ${{ env.PACKAGE_NAME }}.zip
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: ${{ env.PACKAGE_NAME }}.zip

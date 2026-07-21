@@ -1,0 +1,35 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+
+config_version=5
+
+[application]
+
+config/name="Godot Mobile Kit Sample"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.7")
+config/version="1.0.0"
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/size/mode=2
+window/handheld/orientation=1
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_mobile_kit/plugin.cfg")
+
+[mobile_kit]
+
+ios/bundle_id=""
+ios/app_store_id=""
+ios/storefront_country=""
+android/package_name=""
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
