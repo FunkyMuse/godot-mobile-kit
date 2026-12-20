@@ -35,14 +35,30 @@ jobs:
         run: brew install xcodegen scons
 
       # Building Godot's iOS headers is by far the slowest step, and it only
-      # changes when GODOT_VERSION in the Makefile changes — so key the cache on
-      # the Makefile rather than the commit.
+      # changes when GODOT_VERSION changes — so the cache is keyed on the pinned
+      # versions read from the Makefile, not on the commit.
+      - name: Read pinned versions
+        id: pins
+        run: |
+          echo "godot=$(awk -F' *= *' '/^GODOT_VERSION/{print $2}' Makefile)" >> "$GITHUB_OUTPUT"
+          echo "firebase=$(awk -F' *= *' '/FIREBASE_IOS_VERSION *=/{print $2}' Makefile)" >> "$GITHUB_OUTPUT"
+
       - name: Cache Godot source and headers
         id: godot-cache
         uses: actions/cache@v4
         with:
           path: godot
-          key: godot-ios-headers-${{ runner.os }}-${{ hashFiles('Makefile') }}
+          # Keyed on the Godot version, not the whole Makefile: any other Makefile edit used to
+          # throw away the headers and rebuild them (the slowest step by far).
+          key: godot-ios-headers-${{ runner.os }}-${{ steps.pins.outputs.godot }}
+
+      # The Firebase iOS SDK zip is ~370 MB; fetch it once per version (only the
+      # Analytics + Crashlytics folders are unpacked and cached, ~120 MB).
+      - name: Cache Firebase iOS SDK
+        uses: actions/cache@v4
+        with:
+          path: build/firebase-ios/${{ steps.pins.outputs.firebase }}/Firebase
+          key: firebase-ios-sdk-${{ steps.pins.outputs.firebase }}
 
       - name: Setup Godot
         if: steps.godot-cache.outputs.cache-hit != 'true'

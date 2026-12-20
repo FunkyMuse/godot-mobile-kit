@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <meta-data
+            android:name="org.godotengine.plugin.v2.GodotFirebase"
+            android:value="dev.funkymuse.godot.firebase.FirebasePlugin" />
+
+        <!-- Both services start OFF: nothing is collected or sent until the game turns one on
+             (set_analytics_enabled / set_crash_reporting_enabled), once the player allows it. -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false" />
+
+        <!-- Analytics here measures the game, never ads: no advertising id, and the three ad
+             consent signals start denied (Google's consent mode). A game that wants Analytics
+             for ad measurement overrides these in its own manifest. -->
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_storage" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_user_data" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+    </application>
+
+</manifest>

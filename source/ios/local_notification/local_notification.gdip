@@ -1,0 +1,19 @@
+[config]
+name="GodotLocalNotification"
+binary="GodotLocalNotification.xcframework"
+
+initialization="initialize_godot_local_notification_module"
+deinitialization="uninitialize_godot_local_notification_module"
+
+[dependencies]
+linked=[]
+embedded=[]
+system=["Foundation.framework", "UIKit.framework", "UserNotifications.framework"]
+
+capabilities=[]
+
+files=[]
+
+linker_flags=[
+    "-ObjC",
+]

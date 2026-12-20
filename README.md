@@ -1,12 +1,15 @@
 # Godot Mobile Kit
 
-Native **in-app review** and **in-app update** for Godot 4.7 on Android and iOS,
-behind one GDScript API that behaves the same on both platforms.
+Native **in-app review**, **in-app update**, **local notifications** and **Firebase
+Analytics + Crashlytics** for Godot 4.7 on Android and iOS, behind one GDScript API that
+behaves the same on both platforms.
 
 | Module | Android | iOS |
 |---|---|---|
 | `app_review` | Play In-App Review | StoreKit review prompt |
 | `app_update` | Play In-App Update (flexible + immediate) | App Store version check |
+| `local_notification` | AlarmManager + NotificationManager | UserNotifications |
+| `firebase` | Firebase Analytics + Crashlytics (BoM 34.19.0) | Firebase 13.3.0 (static xcframeworks) |
 
 iOS has no in-app update API — nothing on the platform can install an update
 from inside your app. There, `app_update` queries the App Store lookup endpoint
@@ -26,7 +29,11 @@ and copy its contents into your project root:
 addons/godot_mobile_kit/     # the GDScript API + export plugin
 android/app_review/          # .aar (debug + release)
 android/app_update/
+android/local_notification/
+android/firebase/
 ios/plugins/app_review/      # .xcframework + .gdip
+ios/plugins/local_notification/
+ios/plugins/firebase/        # the bridge + the Firebase xcframeworks it links
 ```
 
 Then:
@@ -41,9 +48,12 @@ Then:
    - `mobile_kit/android/package_name`
 3. Android needs the **gradle custom build** (Project → Install Android Build
    Template). Per-module toggles live in the Android export preset options.
-4. iOS: tick the plugin in the iOS export preset.
+4. iOS: tick each plugin in the iOS export preset (`plugins/GodotAppReview`,
+   `plugins/GodotLocalNotification` in `export_presets.cfg`). An unticked plugin is
+   not linked and its calls silently no-op — the export does not fail.
 
-Add the two nodes as autoloads (`app_review.gd`, `app_update.gd`), or instance
+Add the nodes as autoloads (`app_review.gd`, `app_update.gd`, `local_notification.gd`,
+`firebase.gd`), or instance
 them yourself as the [sample](scripts/Main.gd) does.
 
 ## In-app review
@@ -113,9 +123,121 @@ instantly authoritative after a release, and keep the nudge dismissible — you
 cannot install the update for the player, so a hard blocking wall on iOS is both
 user-hostile and a review risk.
 
+## Local notifications
+
+One-shot notifications the phone delivers even when the game is closed; no server,
+no push token. Each is keyed by an int id, and scheduling an id again replaces it.
+
+```gdscript
+var notes := GodotLocalNotification.new()
+add_child(notes)
+notes.configure_channel("Reminders", "Daily challenge reminders")  # Android only
+notes.permission_result.connect(func(granted): print("allowed: ", granted))
+notes.request_permission()
+notes.schedule(1, "Today's challenge is ready", "Come back and play.", 24 * 3600)
+# or at a wall-clock time, which a daylight-saving change does not shift:
+notes.schedule_at_local(2, "Today's challenge is ready", "Come back and play.",
+		{year = 2027, month = 3, day = 28, hour = 9, minute = 0})
+notes.cancel(1)
+```
+
+- **A repeating reminder is the game re-scheduling.** Schedule the next few days on
+  every launch and cancel the rest; once the player stops opening the game the
+  reminders run out on their own instead of nagging forever.
+- **Ask at a moment that explains itself.** iOS shows its prompt once per install,
+  Android 13+ at most twice. After that, `check_permission()` reports `DENIED` and only
+  `open_settings()` helps. On Android a first "no", or a prompt closed with Back, still
+  reads `UNKNOWN`: the prompt can show again.
+- **Re-check on resume.** Neither OS restarts the game when the player allows
+  notifications in Settings. Call `check_permission()` on
+  `NOTIFICATION_APPLICATION_RESUMED`, or a player sent there comes back to a stale answer.
+- **To re-plan, cancel your ids one by one** (`cancel(id)`), then schedule. On iOS
+  `cancel_all()` must look up what is pending first, so it finishes later. It skips any id
+  scheduled after it was called, but `cancel(id)` takes effect at once.
+- Android delivery is inexact (`setAndAllowWhileIdle`): a few minutes late is normal,
+  and it needs no exact-alarm permission. A reboot wipes alarms; a boot receiver
+  re-arms the ones still ahead and drops any that came due while the phone was off.
+- Android's status-bar icon is the AAR's `godot_kit_notification` drawable (a white
+  mask — a full-colour icon would show as a white square).
+- A notification that comes due while the game is in the foreground is not shown on
+  iOS (no presentation delegate). That is deliberate for reminders.
+
+## Firebase (Analytics + Crashlytics)
+
+Your game's events go to Firebase Analytics. Its own errors become Crashlytics non-fatal
+reports, with script frames as the stack. Native crashes are caught by the SDK itself,
+including the engine's C++ ones on Android (`firebase-crashlytics-ndk`).
+
+```gdscript
+var fb := GodotFirebase.new()
+add_child(fb)
+if fb.is_configured():
+	fb.log_event("level_end", {level = 3, won = true})
+	fb.set_user_property("skin", "ink")
+	fb.set_custom_key("level", "3")           # shown on later crash reports
+	fb.log("boss spawned")                    # breadcrumb
+	fb.record_error("player.gd:42", "health went negative",
+			PackedStringArray(["res://player.gd:42 in take_hit"]))
+```
+
+**Both services ship off.** Nothing is collected or sent until your game turns each one on,
+once it knows the player allows it (and off when they say no). Each SDK remembers the answer:
+
+```gdscript
+fb.set_crash_reporting_enabled(not player_opted_out)
+# Where GDPR applies, gate Analytics on the player's consent. Once Google's UMP form has
+# finished (or reported that no consent is needed), get_tcf_purpose_consent(1) (store
+# information on the device) reads their answer: 1 granted, 0 refused, -1 no GDPR answer on
+# the device. Read it only then: before the form runs, an EEA device also reads -1.
+fb.set_analytics_enabled(not player_opted_out and fb.get_tcf_purpose_consent(1) != 0)
+```
+
+Firebase starts from **your** project's config file, so it takes three steps the kit
+cannot do for you:
+
+1. **iOS:** put `GoogleService-Info.plist` in the project and point the iOS preset's
+   `mobile_kit/firebase_config_ios` option at it (default `res://GoogleService-Info.plist`).
+   The export plugin copies it into the app bundle. Tick `plugins/GodotFirebase`.
+2. **Android:** set `mobile_kit/enable_firebase` in the Android preset (it is off by default).
+   Then, in the gradle build (`android/build`), apply the `com.google.gms.google-services`
+   (4.6.0) and `com.google.firebase.crashlytics` (3.0.8) gradle plugins and put
+   `google-services.json` beside `build.gradle`. `android/build` is regenerated whenever
+   the build template is reinstalled, so script this step rather than edit it by hand.
+3. Upload dSYMs on iOS (`ios/plugins/firebase/upload-symbols`, or fastlane's
+   `upload_symbols_to_crashlytics`), or iOS crash stacks stay as addresses.
+
+Without the config file, `is_configured()` is false and every call no-ops; on iOS a malformed
+`GoogleService-Info.plist` also leaves Firebase off rather than crashing. A half setup can
+still crash at launch: on Android, applying google-services without the Crashlytics gradle
+plugin makes Crashlytics throw "The Crashlytics build ID is missing". Apply both or neither.
+
+- **No ads involved.** Android never collects the advertising id
+  (`google_analytics_adid_collection_enabled=false`). iOS leaves out
+  `GoogleAppMeasurementIdentitySupport`, so no tracking prompt is needed. The three ad
+  consent signals (`ad_storage`, `ad_user_data`, `ad_personalization`) start denied on both.
+  If your game shows ads, run your ads SDK's consent flow; it does not touch this.
+- Firebase Analytics' Android library still merges the `AD_ID` (and Ad Services) permissions
+  into your manifest. A game without ads that wants to declare "no advertising id" on Play
+  removes them in its own manifest with `tools:node="remove"`.
+- Crashlytics applies a collection change only at the next launch. The bridge therefore stops
+  the game's own reports (`record_error`, `log`, `set_custom_key`) the moment it is turned
+  off, and drops what Crashlytics kept at the next launch.
+- **Why BoM 34.19.0, not 35.x:** Analytics 24 (BoM 35) is compiled with Kotlin 2.4 metadata,
+  which Godot 4.7's gradle template (Kotlin 2.1) cannot read.
+- `log_event` follows Firebase's rules: names are letters, digits and underscores, at most 40
+  characters; string values are cut at 100 characters; bools are sent as 0/1.
+- On iOS the Firebase xcframeworks are static. The `.gdip` links them with `-ObjC` and embeds them, so
+  their privacy manifests reach the app.
+- Godot copies plugin frameworks into the exported Xcode project without their symlinks, which
+  breaks Google's signature on them ("The signature cannot be verified"). The export plugin puts
+  the symlinks back before Xcode builds. That hook runs only in a macOS editor, so export iOS
+  projects from a Mac.
+
 ## Building from source
 
-Requires macOS, Xcode, `xcodegen`, `scons`, and JDK 17.
+Requires macOS, Xcode, `xcodegen`, `scons`, and JDK 17. The first Apple build also downloads
+the Firebase iOS SDK (`make fetch-firebase-ios`, a ~370 MB zip; only Analytics and Crashlytics,
+~120 MB, are kept) into `build/firebase-ios/`.
 
 ```bash
 make build-android        # -> android/<module>/<module>.{debug,release}.aar
@@ -126,7 +248,7 @@ make package              # -> godot_mobile_kit.zip
 
 The iOS plugins compile against Godot's engine headers, so the first Apple build
 clones Godot and runs `scons platform=ios` to generate them — slow, and cached in
-CI on the `Makefile` hash. Local Android builds need `source/android/local.properties`
+CI per Godot version. Local Android builds need `source/android/local.properties`
 containing `sdk.dir=/path/to/Android/sdk`.
 
 Pushing a tag builds everything and attaches the zip to a GitHub release.
@@ -139,10 +261,14 @@ Pushing a tag builds everything and attaches the zip to a GitHub release.
    also need `APPLE_PRODUCT_<name>`).
 4. A toggle in `addons/godot_mobile_kit/export_plugin.gd`.
 
-Two things are deliberately duplicated and must be changed in pairs: Play Core
+Some values are deliberately duplicated and must be changed in pairs: Play Core
 dependency coordinates (an AAR carries no transitive dependencies, so they appear
 in both `build.gradle.kts` and `export_plugin.gd`), and the update status ints
-(`STATUS_*` in `AppUpdatePlugin.kt`, `Status` in `app_update.gd`).
+(`STATUS_*` in `AppUpdatePlugin.kt`, `Status` in `app_update.gd`), and the
+notification permission ints (`STATUS_*` in `LocalNotificationPlugin.kt` and
+`godot_local_notification.mm`, `Status` in `local_notification.gd`), and the Firebase
+library versions (`source/android/firebase/build.gradle.kts` and `FIREBASE_DEPENDENCIES` in
+`export_plugin.gd`).
 
 ## Known limitations
 

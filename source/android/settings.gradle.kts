@@ -23,3 +23,5 @@ rootProject.name = "godot-mobile-kit"
 // line here; the Makefile's MODULES list and the addon's export toggles follow.
 include(":app_review")
 include(":app_update")
+include(":local_notification")
+include(":firebase")

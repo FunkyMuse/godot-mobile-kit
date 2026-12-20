@@ -1,0 +1,33 @@
+[config]
+name="GodotFirebase"
+binary="GodotFirebase.xcframework"
+
+initialization="initialize_godot_firebase_module"
+deinitialization="uninitialize_godot_firebase_module"
+
+[dependencies]
+; Firebase 13.3.0 (Firebase.zip), the Analytics + Crashlytics sets from its METADATA.md, minus
+; GoogleAppMeasurementIdentitySupport: without it Analytics never reads the advertising id,
+; so the game needs no tracking prompt. Embedded, not only linked: Firebase asks for Embed &
+; Sign so Xcode picks up each SDK's privacy manifest.
+linked=[]
+embedded=["FBLPromises.xcframework", "FirebaseAnalytics.xcframework", "FirebaseCore.xcframework", "FirebaseCoreInternal.xcframework", "FirebaseInstallations.xcframework", "GoogleAdsOnDeviceConversion.xcframework", "GoogleAppMeasurement.xcframework", "GoogleUtilities.xcframework", "nanopb.xcframework", "FirebaseCoreExtension.xcframework", "FirebaseCrashlytics.xcframework", "FirebaseRemoteConfigInterop.xcframework", "FirebaseSessions.xcframework", "GoogleDataTransport.xcframework"]
+system=["Foundation.framework", "UIKit.framework", "StoreKit.framework", "SystemConfiguration.framework", "Security.framework", "libz.tbd", "libsqlite3.tbd"]
+
+capabilities=[]
+
+files=[]
+
+linker_flags=[
+    "-ObjC",
+    "-lc++",
+]
+
+[plist]
+; Both services start off: nothing is collected or sent until the game turns one on.
+FIREBASE_ANALYTICS_COLLECTION_ENABLED:boolean=false
+FirebaseCrashlyticsCollectionEnabled:boolean=false
+; Analytics measures the game, never ads: the three ad consent signals start denied.
+GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE:boolean=false
+GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA:boolean=false
+GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS:boolean=false

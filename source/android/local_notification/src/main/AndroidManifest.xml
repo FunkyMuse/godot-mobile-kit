@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 13+: notifications need a runtime grant (asked by request_permission). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A reboot clears every alarm; this lets RescheduleReceiver re-arm the pending ones. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application>
+        <meta-data
+            android:name="org.godotengine.plugin.v2.GodotLocalNotification"
+            android:value="dev.funkymuse.godot.localnotification.LocalNotificationPlugin" />
+
+        <!-- Only our own alarms fire this: they hold an explicit PendingIntent. -->
+        <receiver
+            android:name="dev.funkymuse.godot.localnotification.NotificationReceiver"
+            android:exported="false" />
+
+        <!-- Not exported: the system sends both broadcasts as itself, which reaches a
+             non-exported receiver, and no other app can poke it. -->
+        <receiver
+            android:name="dev.funkymuse.godot.localnotification.RescheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

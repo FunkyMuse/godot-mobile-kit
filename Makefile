@@ -1,4 +1,4 @@
-.PHONY: help clean clean-godot setup-godot build-godot-headers build-apple build-android build-all package
+.PHONY: help clean clean-godot setup-godot build-godot-headers build-apple build-android build-all package fetch-firebase-ios bundle-firebase-ios
 
 # ============================================================================
 # Directory Configuration (based on ROOT_DIR)
@@ -21,10 +21,29 @@ ANDROID_OUTPUT_DIR = $(ROOT_DIR)/android
 # need their product name (the `name:` in project.yml) because xcodegen and
 # xcodebuild key off it.
 # ============================================================================
-ANDROID_MODULES = app_review app_update
+ANDROID_MODULES = app_review app_update local_notification firebase
 
-APPLE_MODULES   = app_review
+APPLE_MODULES   = app_review local_notification firebase
 APPLE_PRODUCT_app_review = GodotAppReview
+APPLE_PRODUCT_local_notification = GodotLocalNotification
+APPLE_PRODUCT_firebase = GodotFirebase
+
+# Firebase's iOS SDK ships as one zip of static xcframeworks. The firebase module compiles
+# against its headers and the game links the frameworks below, copied beside the plugin.
+# Keep the version in step with the Android BoM in source/android/firebase/build.gradle.kts.
+# Exported: source/ios/firebase/project.yml reads it (xcodegen expands environment variables).
+export FIREBASE_IOS_VERSION = 13.3.0
+FIREBASE_SDK_DIR = $(ROOT_DIR)/build/firebase-ios/$(FIREBASE_IOS_VERSION)
+# Analytics + Crashlytics, per the zip's METADATA.md, minus GoogleAppMeasurementIdentitySupport
+# (the advertising id). Must match the `embedded` list in source/ios/firebase/firebase.gdip.
+FIREBASE_IOS_FRAMEWORKS = \
+	FirebaseAnalytics/FBLPromises FirebaseAnalytics/FirebaseAnalytics FirebaseAnalytics/FirebaseCore \
+	FirebaseAnalytics/FirebaseCoreInternal FirebaseAnalytics/FirebaseInstallations \
+	FirebaseAnalytics/GoogleAdsOnDeviceConversion FirebaseAnalytics/GoogleAppMeasurement \
+	FirebaseAnalytics/GoogleUtilities FirebaseAnalytics/nanopb \
+	FirebaseCrashlytics/FirebaseCoreExtension FirebaseCrashlytics/FirebaseCrashlytics \
+	FirebaseCrashlytics/FirebaseRemoteConfigInterop FirebaseCrashlytics/FirebaseSessions \
+	FirebaseCrashlytics/GoogleDataTransport
 
 # ============================================================================
 # Build Configuration
@@ -151,7 +170,32 @@ endef
 
 $(foreach mod,$(APPLE_MODULES),$(eval $(call APPLE_MODULE_RULES,$(mod),$(APPLE_PRODUCT_$(mod)))))
 
-build-apple: $(addprefix build-apple-,$(APPLE_MODULES))
+# Download the pinned Firebase iOS SDK once per version, into its own folder, and unpack only
+# the two products the module uses (~120 MB of the ~1.6 GB unpacked zip, which CI caches).
+fetch-firebase-ios:
+	@if [ ! -f $(FIREBASE_SDK_DIR)/Firebase/METADATA.md ]; then \
+		echo "→ Fetching Firebase iOS SDK $(FIREBASE_IOS_VERSION)..." && \
+		mkdir -p $(FIREBASE_SDK_DIR) && \
+		curl -fsSL -o $(FIREBASE_SDK_DIR)/Firebase.zip \
+			https://github.com/firebase/firebase-ios-sdk/releases/download/$(FIREBASE_IOS_VERSION)/Firebase.zip && \
+		unzip -q -o $(FIREBASE_SDK_DIR)/Firebase.zip 'Firebase/FirebaseAnalytics/*' \
+			'Firebase/FirebaseCrashlytics/*' 'Firebase/METADATA.md' -d $(FIREBASE_SDK_DIR) && \
+		rm -f $(FIREBASE_SDK_DIR)/Firebase.zip; \
+	fi
+	@echo "  ✓ Firebase iOS SDK $(FIREBASE_IOS_VERSION)"
+
+setup-apple-firebase: fetch-firebase-ios
+
+# The game links these, so they ship beside the plugin. cp -RP keeps the frameworks' symlinks,
+# which their code signature covers. upload-symbols is Crashlytics' dSYM uploader for game CI.
+bundle-firebase-ios: build-apple-firebase
+	@for fw in $(FIREBASE_IOS_FRAMEWORKS); do \
+		cp -RP $(FIREBASE_SDK_DIR)/Firebase/$$fw.xcframework $(IOS_PLUGINS_DIR)/firebase/ || exit 1; \
+	done
+	@cp $(FIREBASE_SDK_DIR)/Firebase/FirebaseCrashlytics/upload-symbols $(IOS_PLUGINS_DIR)/firebase/
+	@echo "  ✓ Firebase frameworks bundled with the firebase plugin"
+
+build-apple: $(addprefix build-apple-,$(APPLE_MODULES)) bundle-firebase-ios
 	@echo "====================================================================="
 	@echo "✓ All Apple modules built!"
 	@echo "====================================================================="

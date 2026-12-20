@@ -1,0 +1,94 @@
+name: GodotFirebase
+options:
+  minimumXcodeGenVersion: 2.34.0
+targets:
+  GodotFirebase:
+    type: library.static
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+        headerVisibility: public
+    settings:
+      base:
+        PRODUCT_NAME: GodotFirebase
+        PRODUCT_MODULE_NAME: GodotFirebase
+        CLANG_ENABLE_MODULES: YES
+        CLANG_CXX_LANGUAGE_STANDARD: "gnu++17"
+        CLANG_CXX_LIBRARY: "libc++"
+        GCC_SYMBOLS_PRIVATE_EXTERN: NO
+        SKIP_INSTALL: NO
+        OTHER_CFLAGS:
+          - "-fcxx-modules"
+          - "-fmodules"
+          - "$(inherited)"
+        OTHER_CPLUSPLUSFLAGS:
+          - "-fcxx-modules"
+          - "-fmodules"
+          - "$(inherited)"
+        OTHER_LDFLAGS:
+          - "-ObjC"
+          - "$(inherited)"
+        # xcodegen writes the project into build/, so SRCROOT is
+        # source/ios/firebase/build — four levels up is the repo root.
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../../../../godot"
+          - "$(SRCROOT)/../../../../godot/platform/ios"
+        # Firebase's headers, from the SDK `make fetch-firebase-ios` unpacks into build/ (xcodegen
+        # expands FIREBASE_IOS_VERSION from the environment the Makefile exports). Only headers
+        # are needed here: the static library is not linked until the game's Xcode project links
+        # the xcframeworks the .gdip lists, which the Makefile copies beside the plugin.
+        "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]":
+          - "$(inherited)"
+          - "$(SRCROOT)/../../../../build/firebase-ios/${FIREBASE_IOS_VERSION}/Firebase/FirebaseAnalytics/FirebaseCore.xcframework/ios-arm64"
+          - "$(SRCROOT)/../../../../build/firebase-ios/${FIREBASE_IOS_VERSION}/Firebase/FirebaseAnalytics/FirebaseAnalytics.xcframework/ios-arm64"
+          - "$(SRCROOT)/../../../../build/firebase-ios/${FIREBASE_IOS_VERSION}/Firebase/FirebaseCrashlytics/FirebaseCrashlytics.xcframework/ios-arm64"
+        "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]":
+          - "$(inherited)"
+          - "$(SRCROOT)/../../../../build/firebase-ios/${FIREBASE_IOS_VERSION}/Firebase/FirebaseAnalytics/FirebaseCore.xcframework/ios-arm64_x86_64-simulator"
+          - "$(SRCROOT)/../../../../build/firebase-ios/${FIREBASE_IOS_VERSION}/Firebase/FirebaseAnalytics/FirebaseAnalytics.xcframework/ios-arm64_x86_64-simulator"
+          - "$(SRCROOT)/../../../../build/firebase-ios/${FIREBASE_IOS_VERSION}/Firebase/FirebaseCrashlytics/FirebaseCrashlytics.xcframework/ios-arm64_x86_64-simulator"
+        LIBRARY_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SDKROOT)/usr/lib/swift"
+          - "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)"
+      configs:
+        Debug:
+          CONFIGURATION_BUILD_DIR: "$(SRCROOT)/bin/debug-$(PLATFORM_NAME)-$(ARCHS)"
+          GCC_PREPROCESSOR_DEFINITIONS:
+            - "$(inherited)"
+            - DEBUG=1
+            - PTRCALL_ENABLED=1
+            - TYPED_METHOD_BIND=1
+            - DEBUG_ENABLED=1
+            - DEBUG_MEMORY_ALLOC=1
+            - DISABLE_FORCED_INLINE=1
+            - DISABLE_DEPRECATED=1
+            - DEBUG_METHODS_ENABLED=1
+          OTHER_CFLAGS:
+            - "$(inherited)"
+            - "-fcxx-modules"
+            - "-fmodules"
+            - "-g"
+          OTHER_CPLUSPLUSFLAGS:
+            - "$(inherited)"
+            - "-fcxx-modules"
+            - "-fmodules"
+            - "-g"
+        Release:
+          CONFIGURATION_BUILD_DIR: "$(SRCROOT)/bin/release-$(PLATFORM_NAME)-$(ARCHS)"
+          GCC_PREPROCESSOR_DEFINITIONS:
+            - "$(inherited)"
+            - PTRCALL_ENABLED=1
+            - TYPED_METHOD_BIND=1
+          OTHER_CFLAGS:
+            - "$(inherited)"
+            - "-fcxx-modules"
+            - "-fmodules"
+            - "-g"
+          OTHER_CPLUSPLUSFLAGS:
+            - "$(inherited)"
+            - "-fcxx-modules"
+            - "-fmodules"
+            - "-g"
