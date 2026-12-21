@@ -21,12 +21,13 @@ ANDROID_OUTPUT_DIR = $(ROOT_DIR)/android
 # need their product name (the `name:` in project.yml) because xcodegen and
 # xcodebuild key off it.
 # ============================================================================
-ANDROID_MODULES = app_review app_update local_notification firebase
+ANDROID_MODULES = app_review app_update local_notification firebase share
 
-APPLE_MODULES   = app_review local_notification firebase
+APPLE_MODULES   = app_review local_notification firebase share
 APPLE_PRODUCT_app_review = GodotAppReview
 APPLE_PRODUCT_local_notification = GodotLocalNotification
 APPLE_PRODUCT_firebase = GodotFirebase
+APPLE_PRODUCT_share = GodotShare
 
 # Firebase's iOS SDK ships as one zip of static xcframeworks. The firebase module compiles
 # against its headers and the game links the frameworks below, copied beside the plugin.

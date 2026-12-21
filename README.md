@@ -1,7 +1,7 @@
 # Godot Mobile Kit
 
-Native **in-app review**, **in-app update**, **local notifications** and **Firebase
-Analytics + Crashlytics** for Godot 4.7 on Android and iOS, behind one GDScript API that
+Native **in-app review**, **in-app update**, **local notifications**, the **share sheet**
+and **Firebase Analytics + Crashlytics** for Godot 4.7 on Android and iOS, behind one GDScript API that
 behaves the same on both platforms.
 
 | Module | Android | iOS |
@@ -10,6 +10,7 @@ behaves the same on both platforms.
 | `app_update` | Play In-App Update (flexible + immediate) | App Store version check |
 | `local_notification` | AlarmManager + NotificationManager | UserNotifications |
 | `firebase` | Firebase Analytics + Crashlytics (BoM 34.19.0) | Firebase 13.3.0 (static xcframeworks) |
+| `share` | `ACTION_SEND` chooser | `UIActivityViewController` |
 
 iOS has no in-app update API — nothing on the platform can install an update
 from inside your app. There, `app_update` queries the App Store lookup endpoint
@@ -31,9 +32,11 @@ android/app_review/          # .aar (debug + release)
 android/app_update/
 android/local_notification/
 android/firebase/
+android/share/
 ios/plugins/app_review/      # .xcframework + .gdip
 ios/plugins/local_notification/
 ios/plugins/firebase/        # the bridge + the Firebase xcframeworks it links
+ios/plugins/share/
 ```
 
 Then:
@@ -49,12 +52,21 @@ Then:
 3. Android needs the **gradle custom build** (Project → Install Android Build
    Template). Per-module toggles live in the Android export preset options.
 4. iOS: tick each plugin in the iOS export preset (`plugins/GodotAppReview`,
-   `plugins/GodotLocalNotification` in `export_presets.cfg`). An unticked plugin is
+   `plugins/GodotLocalNotification`, `plugins/GodotFirebase`, `plugins/GodotShare` in
+   `export_presets.cfg`). An unticked plugin is
    not linked and its calls silently no-op — the export does not fail.
 
 Add the nodes as autoloads (`app_review.gd`, `app_update.gd`, `local_notification.gd`,
-`firebase.gd`), or instance
+`firebase.gd`, `share.gd`), or instance
 them yourself as the [sample](scripts/Main.gd) does.
+
+The GDScript classes are `MobileKitAppReview`, `MobileKitAppUpdate`,
+`MobileKitLocalNotification`, `MobileKitFirebase` and `MobileKitShare`. The native plugins
+keep their `Godot…` names (the iOS preset ticks above, the Android plugin names). The two
+must differ: on a device each native plugin registers an engine singleton under its name,
+and that singleton hides a GDScript class of the same name, so `GodotShare.new()` would
+call the singleton and fail. Before 0.3.0 the classes had the `Godot…` names too; rename
+them in your code when you upgrade.
 
 ## In-app review
 
@@ -112,7 +124,7 @@ platforms; fields a platform cannot supply are zero/empty rather than missing:
 | `immediate_allowed` / `flexible_allowed` | Android only |
 
 **Flexible** downloads in the background; wait for `update_state_changed` to
-report `GodotAppUpdate.Status.DOWNLOADED`, then call `complete_flexible_update()`
+report `MobileKitAppUpdate.Status.DOWNLOADED`, then call `complete_flexible_update()`
 to restart and install. **Immediate** hands the screen to Play, which installs
 and restarts the app itself. On iOS both open the store listing.
 
@@ -129,7 +141,7 @@ One-shot notifications the phone delivers even when the game is closed; no serve
 no push token. Each is keyed by an int id, and scheduling an id again replaces it.
 
 ```gdscript
-var notes := GodotLocalNotification.new()
+var notes := MobileKitLocalNotification.new()
 add_child(notes)
 notes.configure_channel("Reminders", "Daily challenge reminders")  # Android only
 notes.permission_result.connect(func(granted): print("allowed: ", granted))
@@ -162,6 +174,47 @@ notes.cancel(1)
 - A notification that comes due while the game is in the foreground is not shown on
   iOS (no presentation delegate). That is deliberate for reminders.
 
+## Share sheet
+
+Hands text, or a picture with a caption, to the system share sheet (Instagram, Messages,
+WhatsApp, mail…). No runtime permissions, no store-console setup.
+
+```gdscript
+var share := MobileKitShare.new()
+add_child(share)
+share.share_failed.connect(func(reason): print("sheet failed: ", reason))
+
+var text := "I reached floor 12! %s" % share.store_listing_url()
+match share.share_text(text, "My game"):
+    MobileKitShare.Result.SHEET:     pass                       # the sheet is opening
+    MobileKitShare.Result.CLIPBOARD: show_toast("Copied")       # editor / desktop / web
+    MobileKitShare.Result.NONE:      pass                       # nothing could take it, or a sheet is already up
+```
+
+- Neither platform says whether anything was sent: Android's chooser reports nothing, and
+  iOS would only name the activity picked. So there is no "shared" signal, and
+  `share_failed` means the sheet could not open at all: `no_activity` / `no_view_controller`,
+  `no_file` (`share_image` could not read the picture), `busy` (iOS: the screen was still
+  closing something), or a platform error. Copy the text there if you want a fallback.
+- `share_image(path, text, subject)` sends a picture (a `user://` or absolute path; PNG reads
+  everywhere) with `text` as its caption. Picture apps such as Instagram drop the caption, so
+  put anything that must travel (your game's name) in the picture. Android copies the file into
+  the app's cache and hands it over through the plugin's own FileProvider (authority
+  `<package>.godotshare.fileprovider`). iOS offers "Save Image", which needs a Photos purpose
+  string: the plugin adds `NSPhotoLibraryAddUsageDescription`, worded by the export option
+  `plugins_plist/NSPhotoLibraryAddUsageDescription`.
+- A second call while a sheet is opening or open is ignored, so a double tap never stacks two
+  sheets. On Android the guard lifts when the game is back from the chooser (or 5 s after a
+  launch that never showed one), and the ignored call returns `NONE`; on iOS it holds while the
+  sheet is on screen.
+- Android hands over a fresh copy of the picture per share and keeps copies for an hour, so an
+  app still reading an earlier share (a draft, a slow upload) finds its file.
+- `subject` is the email subject where the target app uses one, and the sheet's title on
+  Android.
+- `store_listing_url()` is this device's store page (App Store on iOS, Play on Android)
+  from the Mobile Kit settings, or `""` elsewhere or when unset.
+- On iPad the sheet is a popover anchored to the middle of the screen.
+
 ## Firebase (Analytics + Crashlytics)
 
 Your game's events go to Firebase Analytics. Its own errors become Crashlytics non-fatal
@@ -169,7 +222,7 @@ reports, with script frames as the stack. Native crashes are caught by the SDK i
 including the engine's C++ ones on Android (`firebase-crashlytics-ndk`).
 
 ```gdscript
-var fb := GodotFirebase.new()
+var fb := MobileKitFirebase.new()
 add_child(fb)
 if fb.is_configured():
 	fb.log_event("level_end", {level = 3, won = true})

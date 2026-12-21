@@ -6,19 +6,20 @@ extends Control
 ## is required by the kit itself, it is just a place to poke each call and watch
 ## the signals come back on a device.
 
-var _review: GodotAppReview
-var _update: GodotAppUpdate
+var _review: MobileKitAppReview
+var _update: MobileKitAppUpdate
+var _share: MobileKitShare
 var _log: RichTextLabel
 
 
 func _ready() -> void:
-	_review = GodotAppReview.new()
+	_review = MobileKitAppReview.new()
 	_review.name = "AppReview"
 	add_child(_review)
 	_review.review_flow_completed.connect(_on_review_completed)
 	_review.review_flow_failed.connect(_on_review_failed)
 
-	_update = GodotAppUpdate.new()
+	_update = MobileKitAppUpdate.new()
 	_update.name = "AppUpdate"
 	add_child(_update)
 	_update.update_check_completed.connect(_on_update_check_completed)
@@ -27,12 +28,18 @@ func _ready() -> void:
 	_update.update_flow_result.connect(_on_update_flow_result)
 	_update.update_flow_failed.connect(_on_update_flow_failed)
 
+	_share = MobileKitShare.new()
+	_share.name = "Share"
+	add_child(_share)
+	_share.share_failed.connect(func(reason: String): _write("share_failed: %s" % reason))
+
 	_build_ui()
 
 	_write("Platform: %s" % OS.get_name())
 	_write("Version: %s" % ProjectSettings.get_setting("application/config/version", "?"))
 	_write("Review bridge: %s" % ("native" if _review.is_native_available() else "none"))
 	_write("Update bridge: %s" % ("native" if _update.is_native_available() else "none (store lookup)"))
+	_write("Share bridge: %s" % ("native" if _share.is_native_available() else "none (clipboard)"))
 
 
 func _build_ui() -> void:
@@ -49,6 +56,9 @@ func _build_ui() -> void:
 		"start_flexible_update()": func(): _update.start_flexible_update(),
 		"start_immediate_update()": func(): _update.start_immediate_update(),
 		"complete_flexible_update()": func(): _update.complete_flexible_update(),
+		"share_text()": func(): _write("share_text -> %s" % MobileKitShare.Result.keys()[
+			_share.share_text("Godot Mobile Kit sample %s" % _share.store_listing_url(), "Godot Mobile Kit")]),
+		"share_image()": func(): _share_screenshot(),
 		"clear log": func(): _log.text = "",
 	}
 
@@ -63,6 +73,13 @@ func _build_ui() -> void:
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_log.scroll_following = true
 	root.add_child(_log)
+
+
+func _share_screenshot() -> void:
+	const PATH := "user://sample_share.png"
+	get_viewport().get_texture().get_image().save_png(PATH)
+	_write("share_image -> %s" % MobileKitShare.Result.keys()[
+		_share.share_image(PATH, "Godot Mobile Kit sample", "Godot Mobile Kit")])
 
 
 func _write(message: String) -> void:
@@ -97,7 +114,7 @@ func _on_update_check_failed(reason: String) -> void:
 
 func _on_update_state_changed(state: Dictionary) -> void:
 	_write("update_state_changed:\n%s" % _dump(state))
-	if state["status"] == GodotAppUpdate.Status.DOWNLOADED:
+	if state["status"] == MobileKitAppUpdate.Status.DOWNLOADED:
 		_write("  -> ready, call complete_flexible_update()")
 
 

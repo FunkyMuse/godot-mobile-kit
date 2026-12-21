@@ -1,4 +1,4 @@
-class_name GodotAppReview
+class_name MobileKitAppReview
 extends Node
 
 ## In-app review, uniform across platforms.

@@ -1,4 +1,4 @@
-class_name GodotFirebase
+class_name MobileKitFirebase
 extends Node
 
 ## Firebase Analytics + Crashlytics, uniform across platforms.

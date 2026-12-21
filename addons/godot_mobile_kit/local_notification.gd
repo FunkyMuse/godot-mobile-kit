@@ -1,4 +1,4 @@
-class_name GodotLocalNotification
+class_name MobileKitLocalNotification
 extends Node
 
 ## Local (on-device) notifications, uniform across platforms.

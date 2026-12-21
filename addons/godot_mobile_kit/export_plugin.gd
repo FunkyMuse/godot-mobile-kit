@@ -2,7 +2,7 @@
 extends EditorPlugin
 
 ## Wires the kit into an Android export: the per-helper AARs plus the Maven
-## dependencies they need (local_notification has none). An AAR carries no transitive
+## dependencies they need (local_notification and share have none). An AAR carries no transitive
 ## dependencies, so the coordinates below must stay identical to the ones in each
 ## module's build.gradle.kts.
 ##
@@ -15,6 +15,7 @@ const PLUGIN_NAME = "Godot Mobile Kit"
 const OPT_APP_REVIEW = "mobile_kit/enable_app_review"
 const OPT_APP_UPDATE = "mobile_kit/enable_app_update"
 const OPT_LOCAL_NOTIFICATION = "mobile_kit/enable_local_notification"
+const OPT_SHARE = "mobile_kit/enable_share"
 const OPT_PLAY_REVIEW_VERSION = "mobile_kit/play_review_version"
 const OPT_PLAY_UPDATE_VERSION = "mobile_kit/play_app_update_version"
 const OPT_FIREBASE = "mobile_kit/enable_firebase"
@@ -212,6 +213,11 @@ class AndroidExportPlugin extends EditorExportPlugin:
 			"option": {"name": OPT_LOCAL_NOTIFICATION, "type": TYPE_BOOL},
 			"default_value": true,
 		})
+		# Framework APIs only (the ACTION_SEND chooser): no Maven coordinate either.
+		options.append({
+			"option": {"name": OPT_SHARE, "type": TYPE_BOOL},
+			"default_value": true,
+		})
 		# Off by default: Firebase also needs the game's own google-services.json and the
 		# google-services + Crashlytics gradle plugins in its gradle build (see the README).
 		options.append({
@@ -255,6 +261,8 @@ class AndroidExportPlugin extends EditorExportPlugin:
 			modules.append("local_notification")
 		if get_option(OPT_FIREBASE):
 			modules.append("firebase")
+		if get_option(OPT_SHARE):
+			modules.append("share")
 
 		for module in modules:
 			var aar_file_name: String = module + "." + build_type + ".aar"

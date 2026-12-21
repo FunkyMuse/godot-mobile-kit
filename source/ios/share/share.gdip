@@ -1,0 +1,24 @@
+[config]
+name="GodotShare"
+binary="GodotShare.xcframework"
+
+initialization="initialize_godot_share_module"
+deinitialization="uninitialize_godot_share_module"
+
+[dependencies]
+linked=[]
+embedded=[]
+system=["Foundation.framework", "UIKit.framework"]
+
+capabilities=[]
+
+files=[]
+
+linker_flags=[
+    "-ObjC",
+]
+
+[plist]
+; "Save Image" in the share sheet writes to Photos, and iOS ends an app that does so without
+; this purpose string. string_input makes it an export option (plugins_plist/...) to reword.
+NSPhotoLibraryAddUsageDescription:string_input="Saves the pictures you share to your photo library."

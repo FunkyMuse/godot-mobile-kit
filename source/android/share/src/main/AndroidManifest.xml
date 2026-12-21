@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <meta-data
+            android:name="org.godotengine.plugin.v2.GodotShare"
+            android:value="dev.funkymuse.godot.share.SharePlugin" />
+
+        <!-- Hands a shared image to the target app. The authority must match AUTHORITY_SUFFIX. -->
+        <provider
+            android:name="dev.funkymuse.godot.share.ShareFileProvider"
+            android:authorities="${applicationId}.godotshare.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/godot_share_paths" />
+        </provider>
+    </application>
+
+</manifest>

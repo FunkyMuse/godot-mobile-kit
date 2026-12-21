@@ -1,4 +1,4 @@
-class_name GodotAppUpdate
+class_name MobileKitAppUpdate
 extends Node
 
 ## In-app update, uniform across platforms.
